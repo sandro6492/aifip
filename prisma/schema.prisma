@@ -1,0 +1,463 @@
+// Prisma schema — AIFIP coin platform
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum TxType {
+  CLAIM // daily reward / promo / referral
+  BET
+  WIN
+  LOSS
+  DEPOSIT
+  WITHDRAW
+  ADMIN_ADJUST
+  REFUND
+}
+
+enum GameKey {
+  COINFLIP
+  CASES
+  TOWERS
+  MINES
+  CRASH
+  WHEEL
+  DICE
+  SLOTS
+  BLACKJACK
+}
+
+enum BetStatus {
+  PENDING
+  WON
+  LOST
+  PUSHED
+  CANCELLED
+}
+
+enum Rarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+  MYTHIC
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum PayMethod {
+  CRYPTO
+  CARD
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  passwordHash  String?
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  role          Role      @default(USER)
+  banned        Boolean   @default(false)
+  banReason     String?
+  xp            Int       @default(0)
+  level         Int       @default(1)
+  soundEnabled  Boolean   @default(true)
+  theme         String    @default("dark")
+  referralCode  String    @unique
+  referredById  String?
+  lastSeenAt    DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  referredBy       User?             @relation("Referrals", fields: [referredById], references: [id])
+  referrals        User[]            @relation("Referrals")
+  balance          CoinBalance?
+  transactions     Transaction[]
+  bets             Bet[]
+  inventory        InventoryItem[]
+  accounts         Account[]
+  sessions         Session[]
+  seeds            SeedPair[]
+  dailyRewards     DailyReward[]
+  promoRedemptions PromoRedemption[]
+  deposits         DepositRequest[]
+  withdrawals      WithdrawRequest[]
+  notifications    Notification[]
+  chatMessages     ChatMessage[]
+  achievements     UserAchievement[]
+  missions         UserMission[]
+  tokens           VerificationToken[]
+  adminLogs        AdminLog[]        @relation("AdminActor")
+  friendsSent      Friendship[]      @relation("FriendFrom")
+  friendsReceived  Friendship[]      @relation("FriendTo")
+
+  @@index([level])
+}
+
+// NextAuth OAuth accounts (optional providers)
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Email verification + password reset tokens
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  purpose    String   @default("VERIFY_EMAIL") // VERIFY_EMAIL | RESET_PASSWORD
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([identifier, token])
+}
+
+model CoinBalance {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  coins     BigInt   @default(0)
+  locked    BigInt   @default(0) // reserved for pending withdrawals
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  userId    String
+  type      TxType
+  amount    BigInt // signed: positive credit, negative debit
+  balanceAfter BigInt
+  reference String? // betId / promo code / request id
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([type])
+}
+
+model Game {
+  id        String   @id @default(cuid())
+  key       GameKey  @unique
+  name      String
+  slug      String   @unique
+  enabled   Boolean  @default(true)
+  houseEdge Float    @default(0.02)
+  minBet    BigInt   @default(100)
+  maxBet    BigInt   @default(5000000)
+  bets      Bet[]
+}
+
+model Bet {
+  id          String    @id @default(cuid())
+  userId      String
+  gameId      String
+  gameKey     GameKey
+  wager       BigInt
+  payout      BigInt    @default(0)
+  profit      BigInt    @default(0)
+  multiplier  Float     @default(0)
+  status      BetStatus @default(PENDING)
+  serverSeed  String
+  serverSeedHash String
+  clientSeed  String
+  nonce       Int
+  result      Json
+  createdAt   DateTime  @default(now())
+  settledAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([gameKey, createdAt])
+  @@index([profit])
+}
+
+// Provably fair seed pairs
+model SeedPair {
+  id             String    @id @default(cuid())
+  userId         String
+  serverSeed     String
+  serverSeedHash String
+  clientSeed     String
+  nonce          Int       @default(0)
+  active         Boolean   @default(true)
+  revealedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, active])
+}
+
+model Case {
+  id       String     @id @default(cuid())
+  name     String
+  slug     String     @unique
+  price    BigInt
+  image    String?
+  enabled  Boolean    @default(true)
+  items    CaseItem[]
+}
+
+model Item {
+  id        String          @id @default(cuid())
+  name      String
+  rarity    Rarity
+  value     BigInt
+  image     String?
+  cases     CaseItem[]
+  inventory InventoryItem[]
+}
+
+model CaseItem {
+  id     String @id @default(cuid())
+  caseId String
+  itemId String
+  weight Int // relative drop weight
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, itemId])
+}
+
+model InventoryItem {
+  id        String   @id @default(cuid())
+  userId    String
+  itemId    String
+  sold      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id])
+
+  @@index([userId, sold])
+}
+
+model DailyReward {
+  id        String   @id @default(cuid())
+  userId    String
+  day       Int // streak day 1..7
+  amount    BigInt
+  claimedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, claimedAt])
+}
+
+model PromoCode {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  amount    BigInt
+  maxUses   Int      @default(1)
+  uses      Int      @default(0)
+  expiresAt DateTime?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  redemptions PromoRedemption[]
+}
+
+model PromoRedemption {
+  id          String   @id @default(cuid())
+  promoCodeId String
+  userId      String
+  createdAt   DateTime @default(now())
+
+  promoCode PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([promoCodeId, userId])
+}
+
+// Deposit: user pays USD (crypto/card) -> receives coins at 1000 coins per 1 USD
+model DepositRequest {
+  id         String        @id @default(cuid())
+  userId     String
+  method     PayMethod
+  usdAmount  Float
+  coinAmount BigInt
+  asset      String? // BTC, ETH, USDT-TRC20 ...
+  address    String? // deposit address shown to user
+  txHash     String?
+  status     RequestStatus @default(PENDING)
+  note       String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+// Withdraw: user burns coins -> receives USD in crypto at 1 USD per 1000 coins
+model WithdrawRequest {
+  id         String        @id @default(cuid())
+  userId     String
+  coinAmount BigInt
+  usdAmount  Float
+  asset      String
+  address    String
+  txHash     String?
+  status     RequestStatus @default(PENDING)
+  note       String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  type      String   @default("info")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  message   String
+  deleted   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+model Friendship {
+  id        String   @id @default(cuid())
+  fromId    String
+  toId      String
+  accepted  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  from User @relation("FriendFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User @relation("FriendTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId])
+}
+
+model Achievement {
+  id          String            @id @default(cuid())
+  key         String            @unique
+  name        String
+  description String
+  icon        String            @default("trophy")
+  xpReward    Int               @default(100)
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+model Mission {
+  id          String        @id @default(cuid())
+  key         String        @unique
+  name        String
+  description String
+  period      String // DAILY | WEEKLY
+  target      Int
+  reward      BigInt
+  users       UserMission[]
+}
+
+model UserMission {
+  id        String   @id @default(cuid())
+  userId    String
+  missionId String
+  progress  Int      @default(0)
+  claimed   Boolean  @default(false)
+  periodKey String // e.g. 2026-08-15 or 2026-W33
+  updatedAt DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, missionId, periodKey])
+}
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  targetId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  actor User @relation("AdminActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+// Key/value settings (crypto addresses, rates, maintenance flags)
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

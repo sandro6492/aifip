@@ -1,0 +1,231 @@
+@import 'tailwindcss';
+
+/**
+ * AIFIP design system — dark futuristic base, neon accents, glassmorphism.
+ * Light mode is supported via the .light class on <html>.
+ */
+
+@theme {
+  --color-neon-cyan: #22d3ee;
+  --color-neon-purple: #a855f7;
+  --color-neon-pink: #ec4899;
+  --color-neon-green: #22c55e;
+  --color-neon-amber: #f59e0b;
+
+  /* System font stack — no external font fetch, instant first paint. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-glow: glow 2.5s ease-in-out infinite;
+  --animate-shimmer: shimmer 2.5s linear infinite;
+  --animate-gradient: gradient 8s ease infinite;
+  --animate-spin-slow: spin 12s linear infinite;
+}
+
+:root {
+  --bg-base: #05060f;
+  --bg-elevated: #0b0e1e;
+  --bg-card: rgba(255, 255, 255, 0.04);
+  --border-card: rgba(255, 255, 255, 0.09);
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+}
+
+html.light {
+  --bg-base: #f5f6fb;
+  --bg-elevated: #ffffff;
+  --bg-card: rgba(15, 23, 42, 0.03);
+  --border-card: rgba(15, 23, 42, 0.1);
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+}
+
+* {
+  border-color: var(--border-card);
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Glassmorphism ─────────────────────────────────────────────── */
+.glass {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.glass-strong {
+  background: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+  border: 1px solid var(--border-card);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* ── Neon text & borders ───────────────────────────────────────── */
+.neon-text {
+  background: linear-gradient(90deg, #22d3ee, #a855f7, #ec4899, #22d3ee);
+  background-size: 300% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient 6s linear infinite;
+}
+
+.neon-border {
+  position: relative;
+}
+
+.neon-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, #22d3ee, #a855f7, #ec4899);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.6;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.neon-border:hover::before {
+  opacity: 1;
+}
+
+.glow-cyan {
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.35);
+}
+.glow-purple {
+  box-shadow: 0 0 24px rgba(168, 85, 247, 0.35);
+}
+.glow-green {
+  box-shadow: 0 0 24px rgba(34, 197, 94, 0.35);
+}
+
+/* ── Card hover ────────────────────────────────────────────────── */
+.card-hover {
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s,
+    border-color 0.3s;
+}
+
+.card-hover:hover {
+  transform: translateY(-4px);
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow:
+    0 12px 40px -12px rgba(34, 211, 238, 0.35),
+    0 0 0 1px rgba(34, 211, 238, 0.2);
+}
+
+/* ── Animated gradient backgrounds ─────────────────────────────── */
+.gradient-mesh {
+  background:
+    radial-gradient(at 20% 20%, rgba(34, 211, 238, 0.14) 0px, transparent 55%),
+    radial-gradient(at 80% 10%, rgba(168, 85, 247, 0.14) 0px, transparent 55%),
+    radial-gradient(at 60% 80%, rgba(236, 72, 153, 0.1) 0px, transparent 55%);
+}
+
+.animated-gradient {
+  background: linear-gradient(-45deg, #0f172a, #1e1b4b, #0c4a6e, #1e1b4b);
+  background-size: 400% 400%;
+  animation: gradient 15s ease infinite;
+}
+
+/* ── Keyframes ─────────────────────────────────────────────────── */
+@keyframes gradient {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.6;
+    filter: blur(18px);
+  }
+  50% {
+    opacity: 1;
+    filter: blur(26px);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.08),
+    transparent
+  );
+  background-size: 1000px 100%;
+  animation: shimmer 2.5s linear infinite;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.5);
+}
+
+/* Number inputs: hide spinners for a cleaner betting UI */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
